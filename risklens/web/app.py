@@ -17,6 +17,12 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from risklens.ai.prompts import (
+    AUDIENCE_LABELS,
+    AUDIENCES,
+    DEFAULT_AUDIENCE,
+    normalize_audience,
+)
 from risklens.dashboard import build_executive_view, enrich_executive_view
 from risklens.decisions import clear_decision, load_decisions, record_decision
 from risklens.history import record_snapshot
@@ -39,13 +45,19 @@ from risklens.scoring import (
 )
 from risklens.simulate import simulate_improvement
 from risklens.web.limits import RequestGuardMiddleware
+from risklens.web.request_log import RequestLogMiddleware, configure_logging
 
 WEB_DIR = Path(__file__).parent
 SAMPLE_ANSWERS_PATH = WEB_DIR.parent.parent / "examples" / "sample_answers.yaml"
 
+if os.environ.get("RISKLENS_JSON_LOGS"):
+    configure_logging()
+
 app = FastAPI(title="RiskLens")
 # body cap + per-client rate limit on the form-submitting routes; see limits.py
 app.add_middleware(RequestGuardMiddleware)
+# added last so it is the outermost layer and logs the guard's 413s/429s too
+app.add_middleware(RequestLogMiddleware)
 templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
 app.mount("/static", StaticFiles(directory=str(WEB_DIR / "static")), name="static")
 
@@ -116,6 +128,8 @@ def app_form(request: Request):
                 (value, finding_sensitivity_label(value)) for value in (1.0, 2.0, 3.0, 4.0)
             ],
             "evidence_type_options": list(EVIDENCE_TYPES.items()),
+            "audience_options": [(a, AUDIENCE_LABELS[a]) for a in AUDIENCES],
+            "default_audience": DEFAULT_AUDIENCE,
             "ai_available": _ai_available(),
             "error": None,
         },
@@ -157,7 +171,9 @@ async def assess(request: Request):
     if form.get("use_ai") and _ai_available():
         from risklens.ai.narrator import generate_narrative
 
-        ai_narrative = generate_narrative(result)
+        ai_narrative = generate_narrative(
+            result, audience=normalize_audience(str(form.get("audience") or ""))
+        )
 
     decisions = load_decisions(assessment.org_name)
     executive_view = enrich_executive_view(build_executive_view(result, decisions), ai_narrative)

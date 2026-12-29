@@ -22,6 +22,36 @@ SYSTEM_PROMPT = (
     "priority order, and do not invent findings that are not in the input."
 )
 
+# Who the narrative is written for. "board" is the original, fixed audience
+# and adds nothing to the prompt, so a default request is byte-identical to
+# before (and hits the same narrative-cache entries). "technical" re-aims the
+# same three sections at the team doing the work; neither audience changes
+# the payload, the output schema, the findings or their order.
+DEFAULT_AUDIENCE = "board"
+AUDIENCE_INSTRUCTIONS = {
+    "board": "",
+    "technical": (
+        "Audience override: write for the security and IT team that will do the "
+        "remediation work, not for executives. Use precise technical language, name "
+        "the kinds of controls, tooling and configuration changes involved, and make "
+        "every next step something an engineer could start on this week."
+    ),
+}
+AUDIENCES = tuple(AUDIENCE_INSTRUCTIONS)
+AUDIENCE_LABELS = {"board": "Board / leadership", "technical": "Technical team"}
+
+
+def normalize_audience(audience: str | None) -> str:
+    """Maps any unrecognized or blank audience to the default rather than
+    raising, so a stale form value degrades to the original board voice."""
+    audience = (audience or "").strip().lower()
+    return audience if audience in AUDIENCE_INSTRUCTIONS else DEFAULT_AUDIENCE
+
+
+def build_system_prompt(audience: str | None = None) -> str:
+    instruction = AUDIENCE_INSTRUCTIONS[normalize_audience(audience)]
+    return f"{SYSTEM_PROMPT} {instruction}" if instruction else SYSTEM_PROMPT
+
 
 def build_findings_payload(result: ScoreResult) -> dict:
     return {

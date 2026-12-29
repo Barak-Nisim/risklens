@@ -96,6 +96,14 @@
           <span class="hint">(set ANTHROPIC_API_KEY to enable)</span>
         {% endif %}
       </label>
+      <label class="inline-select">
+        Written for
+        <select name="audience" {% if not ai_available %}disabled{% endif %}>
+          {% for value, label in audience_options %}
+          <option value="{{ value }}" {{ "selected" if value == default_audience }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <button type="submit">Run assessment</button>
     </div>
     <p class="field-caption">Scores your answers against NIST CSF 2.0, ranks the gaps, and renders the report below. With AI narration on, it also writes an executive summary and remediation plan.</p>

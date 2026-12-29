@@ -389,3 +389,34 @@ def test_simulate_with_no_findings_selected_shows_zero_findings_simulated():
 
     assert response.status_code == 200
     assert "0 finding(s) simulated" in response.text
+
+
+# ---------- Narrative audience ----------
+
+
+def test_app_form_offers_a_narrative_audience_picker():
+    response = client.get("/app")
+
+    assert 'name="audience"' in response.text
+    assert "Board / leadership" in response.text
+    assert "Technical team" in response.text
+
+
+def test_assess_passes_the_chosen_audience_to_the_narrator(monkeypatch, tmp_path):
+    from risklens.ai import narrator
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("RISKLENS_HISTORY_DIR", str(tmp_path / "history"))
+    monkeypatch.setenv("RISKLENS_DECISIONS_DIR", str(tmp_path / "decisions"))
+    audiences = []
+
+    def fake_generate_narrative(result, audience=None):
+        audiences.append(audience)
+        return {"executive_summary": "Summary.", "remediation_plan": [], "risk_register": []}
+
+    monkeypatch.setattr(narrator, "generate_narrative", fake_generate_narrative)
+
+    client.post("/assess", data=_sample_form_data(use_ai="1", audience="technical"))
+    client.post("/assess", data=_sample_form_data(use_ai="1", audience="bogus"))
+
+    assert audiences == ["technical", "board"]

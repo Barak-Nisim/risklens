@@ -9,6 +9,10 @@ with mocked responses.
 Re-running an identical assessment is served from narrative_cache instead
 of re-spending tokens on a response that would come back identical -- see
 that module for what counts as identical.
+
+`audience` picks who the narrative is written for (see
+prompts.AUDIENCE_INSTRUCTIONS); it changes the system prompt only, never the
+payload, and is part of the cache key.
 """
 
 from __future__ import annotations
@@ -19,7 +23,7 @@ import anthropic
 from dotenv import load_dotenv
 
 from risklens.ai.narrative_cache import get_cached_narrative, store_narrative
-from risklens.ai.prompts import SYSTEM_PROMPT, build_user_prompt
+from risklens.ai.prompts import build_system_prompt, build_user_prompt, normalize_audience
 from risklens.models import ScoreResult
 
 MODEL = "claude-opus-4-8"
@@ -63,8 +67,9 @@ OUTPUT_SCHEMA = {
 }
 
 
-def generate_narrative(result: ScoreResult) -> dict:
-    cached = get_cached_narrative(result)
+def generate_narrative(result: ScoreResult, audience: str | None = None) -> dict:
+    audience = normalize_audience(audience)
+    cached = get_cached_narrative(result, audience)
     if cached is not None:
         return cached
 
@@ -74,12 +79,12 @@ def generate_narrative(result: ScoreResult) -> dict:
     response = client.messages.create(
         model=MODEL,
         max_tokens=8192,
-        system=SYSTEM_PROMPT,
+        system=build_system_prompt(audience),
         messages=[{"role": "user", "content": build_user_prompt(result)}],
         output_config={"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
     )
 
     text = next(block.text for block in response.content if block.type == "text")
     narrative = json.loads(text)
-    store_narrative(result, narrative)
+    store_narrative(result, narrative, audience)
     return narrative

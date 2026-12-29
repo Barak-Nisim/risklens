@@ -196,3 +196,12 @@ def test_decisions_clear(capsys, monkeypatch, tmp_path):
     captured = capsys.readouterr()
     assert exit_code == 0
     assert "No decisions recorded yet." in captured.err
+
+
+def test_assess_rejects_an_unknown_audience():
+    import pytest
+
+    from risklens.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["assess", "examples/sample_answers.yaml", "--no-ai", "--audience", "investors"])

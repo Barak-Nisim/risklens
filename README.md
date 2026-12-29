@@ -50,7 +50,7 @@ Copy `.env.example` to `.env`, add an `ANTHROPIC_API_KEY`, then drop `--no-ai`:
 risklens assess examples/sample_answers.yaml
 ```
 
-This adds an executive summary, a prioritized remediation plan, and a risk register to the report, generated from the same scored findings above (the AI narrates them, it doesn't recompute them).
+This adds an executive summary, a prioritized remediation plan, and a risk register to the report, generated from the same scored findings above (the AI narrates them, it doesn't recompute them). By default it's written for leadership; `--audience technical` (or "Written for: Technical team" on the web form) aims the same three sections at the security/IT team doing the work instead.
 
 ### Export a Jira backlog
 
@@ -79,6 +79,8 @@ Opens a small product site at `http://127.0.0.1:8000`:
 - `/app` -- the live demo: an actual questionnaire (grouped by NIST CSF function, pre-filled with the sample data), not a YAML textarea. Submitting it scores the answers, renders the report, and shows a collapsed "View as YAML" section for anyone who wants to see the underlying data
 
 All three pages sit on top of the same scoring engine, loader, and AI narrator the CLI uses. Not deployed publicly yet.
+
+`risklens serve` logs one JSON line per request to stderr (method, path, status, duration, client) in place of uvicorn's access log. Query strings and form bodies are never logged, and nothing leaves the machine. Set `RISKLENS_LOG_LEVEL=DEBUG` to include static-asset requests, or `WARNING` to keep only errors.
 
 ## Development
 

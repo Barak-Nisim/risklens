@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import sys
 from dataclasses import replace
 from pathlib import Path
 
+from risklens.ai.prompts import AUDIENCES, DEFAULT_AUDIENCE
 from risklens.dashboard import build_executive_view
 from risklens.decisions import DECISION_STATUSES, clear_decision, load_decisions, record_decision
 from risklens.history import record_snapshot, render_trend
@@ -37,6 +39,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-ai",
         action="store_true",
         help="Skip the AI narrator and render the deterministic report only",
+    )
+    assess.add_argument(
+        "--audience",
+        choices=AUDIENCES,
+        default=DEFAULT_AUDIENCE,
+        help=f"Who the AI narrative is written for (default: {DEFAULT_AUDIENCE}); "
+        "ignored with --no-ai",
     )
     assess.add_argument(
         "--jira-export",
@@ -102,7 +111,7 @@ def _run_assess(args: argparse.Namespace) -> int:
     if not args.no_ai:
         from risklens.ai.narrator import generate_narrative
 
-        ai_narrative = generate_narrative(result)
+        ai_narrative = generate_narrative(result, audience=args.audience)
 
     history = record_snapshot(result)
     decisions = load_decisions(result.assessment.org_name)
@@ -143,7 +152,15 @@ def _run_assess(args: argparse.Namespace) -> int:
 def _run_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
-    uvicorn.run("risklens.web.app:app", host=args.host, port=args.port, reload=args.reload)
+    # JSON request lines from web/request_log.py replace uvicorn's access log
+    os.environ.setdefault("RISKLENS_JSON_LOGS", "1")
+    uvicorn.run(
+        "risklens.web.app:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        access_log=False,
+    )
     return 0
 
 
