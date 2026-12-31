@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
 
 import yaml
@@ -22,7 +23,7 @@ from risklens.models import (
 BUILTIN_FRAMEWORKS = {"nist_csf"}
 
 
-def _framework_path(name_or_path: str) -> Path:
+def _framework_path(name_or_path: str) -> Path | Traversable:
     if name_or_path in BUILTIN_FRAMEWORKS:
         return resources.files("risklens.frameworks").joinpath(f"{name_or_path}.yaml")
     return Path(name_or_path)

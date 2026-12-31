@@ -16,6 +16,7 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.datastructures import FormData
 
 from risklens.ai.prompts import (
     AUDIENCE_LABELS,
@@ -96,6 +97,14 @@ def _parse_threshold(raw: str | None) -> float:
     return max(0.0, min(4.0, value))
 
 
+def _form_text(form: FormData, key: str) -> str:
+    """A form field as text, or "" when it is missing or is a file upload --
+    no RiskLens form takes a file, so an upload in a text slot is just
+    malformed input, the same as a missing field."""
+    value = form.get(key)
+    return value if isinstance(value, str) else ""
+
+
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     return templates.TemplateResponse(request, "landing.html", {})
@@ -143,15 +152,14 @@ async def assess(request: Request):
 
     answers = {}
     for question in framework.all_questions():
-        raw_score = form.get(f"q_{question.id}")
-        if raw_score in (None, ""):
+        raw_score = _form_text(form, f"q_{question.id}")
+        if not raw_score:
             continue
-        notes = form.get(f"notes_{question.id}") or None
         answers[question.id] = Answer(
             question_id=question.id,
             score=int(raw_score),
-            notes=notes,
-            evidence_type=normalize_evidence_type(str(form.get(f"evidence_{question.id}") or "")),
+            notes=_form_text(form, f"notes_{question.id}") or None,
+            evidence_type=normalize_evidence_type(_form_text(form, f"evidence_{question.id}")),
         )
 
     assessment = Assessment(
@@ -159,7 +167,7 @@ async def assess(request: Request):
         date=str(form.get("date") or ""),
         framework_id="nist_csf",
         answers=answers,
-        finding_threshold=_parse_threshold(form.get("finding_threshold")),
+        finding_threshold=_parse_threshold(_form_text(form, "finding_threshold") or None),
     )
     result = score_assessment(
         framework, assessment, finding_threshold=assessment.finding_threshold
@@ -257,14 +265,14 @@ async def decisions_clear(request: Request):
 async def simulate(request: Request):
     form = await request.form()
     answers_yaml = str(form.get("answers_yaml") or "")
-    question_ids = form.getlist("question_ids")
+    question_ids = [q for q in form.getlist("question_ids") if isinstance(q, str)]
 
     assessment = parse_assessment(answers_yaml)
     framework = load_framework(assessment.framework_id)
     sim = simulate_improvement(
         framework,
         assessment,
-        list(question_ids),
+        question_ids,
         finding_threshold=assessment.finding_threshold,
     )
 

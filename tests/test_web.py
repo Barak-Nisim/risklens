@@ -420,3 +420,17 @@ def test_assess_passes_the_chosen_audience_to_the_narrator(monkeypatch, tmp_path
     client.post("/assess", data=_sample_form_data(use_ai="1", audience="bogus"))
 
     assert audiences == ["technical", "board"]
+
+
+def test_assess_treats_a_file_upload_in_a_text_field_as_missing(monkeypatch, tmp_path):
+    monkeypatch.setenv("RISKLENS_HISTORY_DIR", str(tmp_path / "history"))
+    monkeypatch.setenv("RISKLENS_DECISIONS_DIR", str(tmp_path / "decisions"))
+
+    response = client.post(
+        "/assess",
+        data={"org_name": "Upload Co", "date": ""},
+        files={"q_gov-01": ("score.txt", b"4", "text/plain")},
+    )
+
+    assert response.status_code == 200
+    assert "Upload Co" in response.text

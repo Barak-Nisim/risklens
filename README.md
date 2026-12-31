@@ -87,6 +87,7 @@ All three pages sit on top of the same scoring engine, loader, and AI narrator t
 ```bash
 pytest      # 31 tests, all mocked where they touch the AI layer -- no network calls, no cost
 ruff check .
+mypy        # type check; config in pyproject.toml
 ```
 
 ## Status
