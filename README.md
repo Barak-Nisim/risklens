@@ -52,6 +52,14 @@ risklens assess examples/sample_answers.yaml
 
 This adds an executive summary, a prioritized remediation plan, and a risk register to the report, generated from the same scored findings above (the AI narrates them, it doesn't recompute them). By default it's written for leadership; `--audience technical` (or "Written for: Technical team" on the web form) aims the same three sections at the security/IT team doing the work instead.
 
+### Compare two assessments
+
+```bash
+risklens compare examples/sample_answers.yaml examples/sample_answers_followup.yaml
+```
+
+Scores two answer files side by side -- the same org three months apart (as in this example), or two different orgs -- and shows the score change overall and per function, which findings were resolved, which are new, which are still open, and the questions that moved most. Both sides are scored at one finding sensitivity (A's, or `--threshold`) so the findings line up; two different frameworks are refused. No AI call, nothing saved. The web UI has the same thing at `/compare`, and every report has a "Compare against another assessment" button that starts one with that report as side A.
+
 ### Export a Jira backlog
 
 ```bash
@@ -76,6 +84,7 @@ Opens a small product site at `http://127.0.0.1:8000`:
 
 - `/` -- a landing page explaining what RiskLens does, why it matters, and how it's different
 - `/how-it-works` -- a walkthrough of the actual scoring methodology (not a simplified version of it)
+- `/compare` -- side-by-side comparison of two assessments, pre-filled with a before/after demo pair
 - `/app` -- the live demo: an actual questionnaire (grouped by NIST CSF function, pre-filled with the sample data), not a YAML textarea. Submitting it scores the answers, renders the report, and shows a collapsed "View as YAML" section for anyone who wants to see the underlying data
 
 All three pages sit on top of the same scoring engine, loader, and AI narrator the CLI uses. Not deployed publicly yet.

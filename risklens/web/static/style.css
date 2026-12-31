@@ -936,6 +936,18 @@ form.jira-export { margin-top: 1.5rem; }
 .theme-toggle .icon-sun { display: none; }
 .theme-toggle .icon-moon { display: inline; }
 
+/* ---------- assessment comparison ---------- */
+.compare-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.compare-inputs textarea { width: 100%; min-height: 22rem; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 0.8rem; }
+.compare-summary { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 1.25rem 0; color: var(--muted); }
+.compare-count { display: block; font-size: 1.8rem; font-weight: 700; color: var(--text); line-height: 1.1; }
+.compare-table td:nth-child(n+2), .compare-table th:nth-child(n+2) { white-space: nowrap; }
+.compare-entry { margin-top: 1.5rem; }
+@media (max-width: 700px) {
+  .compare-inputs { grid-template-columns: 1fr; }
+  .compare-inputs textarea { min-height: 14rem; }
+}
+
 /* ---------- print: the report page as a paper findings report ----------
    Scoped to body.report-page so the marketing pages and the questionnaire
    are untouched. `.print-hide` is the opt-out hook templates can apply to

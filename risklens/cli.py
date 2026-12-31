@@ -78,6 +78,24 @@ def _build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
     serve.add_argument("--reload", action="store_true", help="Auto-reload on code changes")
 
+    compare = subparsers.add_parser(
+        "compare", help="Compare two assessments (same org over time, or two orgs)"
+    )
+    compare.add_argument("answers_a", metavar="A", help="Baseline answers YAML")
+    compare.add_argument("answers_b", metavar="B", help="Answers YAML to compare against A")
+    compare.add_argument(
+        "--threshold",
+        type=float,
+        default=None,
+        help="Finding threshold for both sides (default: A's own)",
+    )
+    compare.add_argument(
+        "--output",
+        "-o",
+        metavar="PATH",
+        help="Write the comparison to a file instead of stdout",
+    )
+
     decisions = subparsers.add_parser("decisions", help="Manage risk acceptance decisions")
     decisions_action = decisions.add_subparsers(dest="decisions_action", required=True)
 
@@ -149,6 +167,28 @@ def _run_assess(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_compare(args: argparse.Namespace) -> int:
+    from risklens.comparison import ComparisonError, compare_assessments, render_comparison
+
+    a = load_assessment(args.answers_a)
+    b = load_assessment(args.answers_b)
+    try:
+        comp = compare_assessments(
+            load_framework(a.framework_id), a, b, finding_threshold=args.threshold
+        )
+    except ComparisonError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    report = render_comparison(comp)
+    if args.output:
+        Path(args.output).write_text(report, encoding="utf-8")
+        print(f"Comparison written to {args.output}", file=sys.stderr)
+    else:
+        print(report)
+    return 0
+
+
 def _run_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -197,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "assess":
         return _run_assess(args)
+    if args.command == "compare":
+        return _run_compare(args)
     if args.command == "serve":
         return _run_serve(args)
     if args.command == "decisions":

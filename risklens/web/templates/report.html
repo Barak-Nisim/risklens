@@ -201,6 +201,11 @@
   {% endif %}
   {% endif %}
 
+  <form method="post" action="/compare/new" class="compare-entry print-hide">
+    <textarea name="answers_yaml" class="hidden-field">{{ answers_yaml }}</textarea>
+    <button type="submit">Compare against another assessment</button>
+  </form>
+
   <form method="post" action="/jira-export" class="jira-export">
     <textarea name="answers_yaml" class="hidden-field">{{ answers_yaml }}</textarea>
     <button type="submit">Download Jira CSV</button>

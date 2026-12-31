@@ -12,6 +12,7 @@ import io
 import os
 from pathlib import Path
 
+import yaml
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,6 +25,7 @@ from risklens.ai.prompts import (
     DEFAULT_AUDIENCE,
     normalize_audience,
 )
+from risklens.comparison import ComparisonError, compare_assessments
 from risklens.dashboard import build_executive_view, enrich_executive_view
 from risklens.decisions import clear_decision, load_decisions, record_decision
 from risklens.history import record_snapshot
@@ -50,6 +52,7 @@ from risklens.web.request_log import RequestLogMiddleware, configure_logging
 
 WEB_DIR = Path(__file__).parent
 SAMPLE_ANSWERS_PATH = WEB_DIR.parent.parent / "examples" / "sample_answers.yaml"
+FOLLOWUP_ANSWERS_PATH = WEB_DIR.parent.parent / "examples" / "sample_answers_followup.yaml"
 
 if os.environ.get("RISKLENS_JSON_LOGS"):
     configure_logging()
@@ -280,6 +283,68 @@ async def simulate(request: Request):
         request,
         "simulate.html",
         {"sim": sim, "answers_yaml": answers_yaml},
+    )
+
+
+def _read_text(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def _compare_form(
+    request: Request, answers_a: str, answers_b: str, error: str | None = None
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "compare_form.html",
+        {"answers_a": answers_a, "answers_b": answers_b, "error": error},
+        status_code=400 if error else 200,
+    )
+
+
+def _parse_side(label: str, text: str) -> Assessment:
+    """Parses one side of a comparison, turning anything malformed into a
+    ComparisonError that names the side, so the form can say which box to fix."""
+    if not text.strip():
+        raise ComparisonError(f"Assessment {label} is empty.")
+    try:
+        return parse_assessment(text)
+    except (yaml.YAMLError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise ComparisonError(
+            f"Assessment {label} isn't a valid RiskLens answers file ({type(exc).__name__}: {exc})."
+        ) from exc
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare_form(request: Request):
+    # demo pair: the sample org, then the same org reassessed three months later
+    return _compare_form(
+        request, _read_text(SAMPLE_ANSWERS_PATH), _read_text(FOLLOWUP_ANSWERS_PATH)
+    )
+
+
+@app.post("/compare/new", response_class=HTMLResponse)
+def compare_from_report(request: Request, answers_yaml: str = Form("")):
+    """Entry point from a report page: that assessment becomes side A."""
+    return _compare_form(request, answers_yaml, "")
+
+
+@app.post("/compare", response_class=HTMLResponse)
+def compare(request: Request, answers_a: str = Form(""), answers_b: str = Form("")):
+    try:
+        a = _parse_side("A", answers_a)
+        b = _parse_side("B", answers_b)
+        try:
+            framework = load_framework(a.framework_id)
+        except FileNotFoundError as exc:
+            raise ComparisonError(f"Unknown framework '{a.framework_id}' in assessment A.") from exc
+        comp = compare_assessments(framework, a, b)
+    except ComparisonError as exc:
+        return _compare_form(request, answers_a, answers_b, str(exc))
+
+    return templates.TemplateResponse(
+        request,
+        "compare.html",
+        {"comp": comp, "finding_sensitivity_label": finding_sensitivity_label},
     )
 
 

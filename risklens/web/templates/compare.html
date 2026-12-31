@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% macro delta_badge(value) -%}
+  {%- if value > 0 -%}<span class="band-badge band-low">{{ "%+.2f"|format(value) }}</span>
+  {%- elif value < 0 -%}<span class="band-badge band-high">{{ "%+.2f"|format(value) }}</span>
+  {%- else -%}<span class="hint">no change</span>{%- endif -%}
+{%- endmacro %}
+{% macro question_list(items, empty) -%}
+  {% if items %}
+  <table class="compare-table">
+    <thead><tr><th>Question</th><th>Function</th><th>A</th><th>B</th><th>Change</th></tr></thead>
+    <tbody>
+      {% for c in items %}
+      <tr>
+        <td><strong>{{ c.question_id }}</strong> {{ c.text }}</td>
+        <td>{{ c.function_name }}</td>
+        <td>{{ "%g"|format(c.score_a) }}</td>
+        <td>{{ "%g"|format(c.score_b) }}</td>
+        <td>{{ delta_badge(c.delta) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>{{ empty }}</p>
+  {% endif %}
+{%- endmacro %}
+{% block title %}RiskLens Comparison: {{ comp.a.assessment.org_name }}{% endblock %}
+{% block body_class %}report-page{% endblock %}
+{% block content %}
+<div class="container">
+  <p class="print-hide"><a href="/compare">&larr; New comparison</a></p>
+  <h1>Assessment comparison</h1>
+  {% if comp.same_org %}
+  <h2>{{ comp.a.assessment.org_name }}: {{ comp.a.assessment.date or "A" }} &rarr; {{ comp.b.assessment.date or "B" }}</h2>
+  {% else %}
+  <h2>{{ comp.a.assessment.org_name }} vs {{ comp.b.assessment.org_name }}</h2>
+  {% endif %}
+
+  <dl class="meta">
+    <dt>Framework</dt><dd>{{ comp.a.framework.name }}</dd>
+    <dt>A</dt><dd>{{ comp.a.assessment.org_name }}{% if comp.a.assessment.date %} ({{ comp.a.assessment.date }}){% endif %}: {{ "%.2f"|format(comp.a.overall_score) }} / 4.0 ({{ comp.a.tier }})</dd>
+    <dt>B</dt><dd>{{ comp.b.assessment.org_name }}{% if comp.b.assessment.date %} ({{ comp.b.assessment.date }}){% endif %}: {{ "%.2f"|format(comp.b.overall_score) }} / 4.0 ({{ comp.b.tier }})</dd>
+    <dt>Overall change</dt><dd>{{ delta_badge(comp.overall_delta) }}</dd>
+    <dt>Finding sensitivity</dt><dd>{{ finding_sensitivity_label(comp.finding_threshold) }}</dd>
+  </dl>
+  {% if comp.thresholds_differed %}
+  <p class="field-caption">The two assessments were submitted at different finding sensitivities. Both are scored here at A's, so "resolved" and "new" reflect changed answers, not a changed setting.</p>
+  {% endif %}
+
+  <div class="compare-summary">
+    <div><span class="compare-count">{{ comp.resolved_findings|length }}</span> findings resolved</div>
+    <div><span class="compare-count">{{ comp.new_findings|length }}</span> new findings</div>
+    <div><span class="compare-count">{{ comp.persisting_findings|length }}</span> still open</div>
+  </div>
+
+  <h3>By function</h3>
+  <table class="compare-table">
+    <thead><tr><th>Function</th><th>A</th><th>B</th><th>Change</th></tr></thead>
+    <tbody>
+      {% for d in comp.function_deltas %}
+      <tr>
+        <td>{{ d.name }}</td>
+        <td>{{ "%.2f"|format(d.score_a) }}</td>
+        <td>{{ "%.2f"|format(d.score_b) }}</td>
+        <td>{{ delta_badge(d.delta) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>Findings resolved</h3>
+  {{ question_list(comp.resolved_findings, "No finding in A was cleared in B.") }}
+
+  <h3>New findings</h3>
+  {{ question_list(comp.new_findings, "B has no findings that A didn't already have.") }}
+
+  <h3>Findings still open</h3>
+  {{ question_list(comp.persisting_findings, "No finding is open on both sides.") }}
+
+  <h3>Biggest movers</h3>
+  {{ question_list(comp.biggest_movers, "No question changed score.") }}
+
+  <details class="findings-detail">
+    <summary>Every category, side by side</summary>
+    <table class="compare-table">
+      <thead><tr><th>Category</th><th>A</th><th>B</th><th>Change</th></tr></thead>
+      <tbody>
+        {% for d in comp.category_deltas %}
+        <tr>
+          <td>{{ d.name }}</td>
+          <td>{{ "%.2f"|format(d.score_a) }}</td>
+          <td>{{ "%.2f"|format(d.score_b) }}</td>
+          <td>{{ delta_badge(d.delta) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+</div>
+{% endblock %}

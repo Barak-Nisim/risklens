@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}RiskLens: Compare Assessments{% endblock %}
+{% block content %}
+<div class="container">
+  <p><a href="/app">&larr; Back to demo</a></p>
+  <h1>Compare two assessments</h1>
+  <p class="subtitle">The same organization at two points in time, or two organizations side by side. Paste an answers file into each box: the "View as YAML" section of any report, or a file like <code>examples/sample_answers.yaml</code>. Both are scored the same way and nothing is saved.</p>
+
+  {% if error %}
+  <p class="error" role="alert">{{ error }}</p>
+  {% endif %}
+
+  <form method="post" action="/compare">
+    <div class="compare-inputs">
+      <div>
+        <label for="answers_a">A: baseline</label>
+        <textarea id="answers_a" name="answers_a" spellcheck="false">{{ answers_a }}</textarea>
+      </div>
+      <div>
+        <label for="answers_b">B: compare against A</label>
+        <textarea id="answers_b" name="answers_b" spellcheck="false" placeholder="Paste the later (or other) assessment's answers YAML here">{{ answers_b }}</textarea>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="hint">Scored at A's finding sensitivity so the findings line up.</span>
+      <button type="submit">Compare</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

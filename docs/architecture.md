@@ -30,3 +30,5 @@ flowchart LR
 2. `scoring.py` computes a weighted score per question → category → function → overall, flags findings below a threshold, and ranks them by `weight × (4 − score)`.
 3. `report/markdown.py` renders the deterministic result. If AI narration was requested, `ai/narrator.py` is called with the structured findings and its output is merged into the same report.
 4. `report/jira_csv.py` optionally exports the prioritized findings as a Jira-importable backlog.
+
+`comparison.py` (and `simulate.py` before it) sits beside this flow rather than in it: it calls `score_assessment()` once per side and diffs the two `ScoreResult`s, so the scoring rules exist in exactly one place.
